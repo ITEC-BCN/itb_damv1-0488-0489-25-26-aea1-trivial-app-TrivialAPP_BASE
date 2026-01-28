@@ -7,7 +7,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.trivialapp_base.Routes
 import com.example.trivialapp_base.model.Pregunta
+import com.example.trivialapp_base.model.ProveedorPreguntas
 
 class GameViewModel : ViewModel() {
     private var preguntasPartida: List<Pregunta> = emptyList()
@@ -39,20 +41,74 @@ class GameViewModel : ViewModel() {
         dificultadSeleccionada = dificultad // Sense .value!
     }
     fun iniciarJuego() {
+        preguntasPartida = ProveedorPreguntas
+            .obtenerPreguntas()
+            .filter{it.dificultad == dificultadSeleccionada}
+            .shuffled()
+            .take(10)
+        indicePreguntaActual = 0
+        preguntaActual = preguntasPartida[indicePreguntaActual]
+        puntuacion = 0
+        juegoTerminado = false
+        respuestasMezcladas = listOf(
+            preguntaActual!!.respuesta1,
+            preguntaActual!!.respuesta2,
+            preguntaActual!!.respuesta3,
+            preguntaActual!!.respuesta4,
+        ).shuffled()
+        iniciarTimer()
     }
 
     private fun cargarSiguientePregunta() {
+        preguntaActual = preguntasPartida[indicePreguntaActual]
+        respuestasMezcladas = listOf(
+            preguntaActual!!.respuesta1,
+            preguntaActual!!.respuesta2,
+            preguntaActual!!.respuesta3,
+            preguntaActual!!.respuesta4,
+        ).shuffled()
+        iniciarTimer()
     }
 
-    fun responderPregunta(respuestaUsuario: String) {
+    fun responderPregunta(respuestaUsuario: String){
+        if (respuestaUsuario == preguntaActual!!.respuestaCorrecta){
+            puntuacion++
+        }
+        avanzarRonda()
+        cargarSiguientePregunta()
     }
 
-    private fun avanzarRonda() {
+    private fun avanzarRonda(){
+        if (indicePreguntaActual==9) juegoTerminado = true
+        else indicePreguntaActual++
     }
 
-    private fun iniciarTimer() {
+    private fun iniciarTimer(){
+            timer?.cancel()
+            timer = object : CountDownTimer(TIEMPO_POR_PREGUNTA, 100) {
+                override fun onTick(millisUntilFinished: Long) {
+                    tiempoRestante = millisUntilFinished.toFloat() / TIEMPO_POR_PREGUNTA
+                }
+
+                override fun onFinish(){
+                    tiempoRestante = 0f
+
+                    avanzarRonda()
+
+                    if(indicePreguntaActual < 9){
+
+                        cargarSiguientePregunta()
+                    }
+                    else {
+                        juegoTerminado = true
+                    }
+                }
+            }.start()
+        }
+
+        override fun onCleared(){
+            super.onCleared()
+            timer?.cancel()
+        }
     }
 
-    override fun onCleared() {
-    }
-}
