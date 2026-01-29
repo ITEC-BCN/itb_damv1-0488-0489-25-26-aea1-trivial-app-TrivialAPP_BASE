@@ -5,54 +5,107 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.example.trivialapp_base.model.Pregunta
+import com.example.trivialapp_base.model.ProveedorPreguntas
 
 class GameViewModel : ViewModel() {
-    private var preguntasPartida: List<Pregunta> = emptyList()
-    var indicePreguntaActual by mutableIntStateOf(0)
+    var puntuacion by mutableIntStateOf(0)
         private set
+
+    var juegoTerminado by mutableStateOf(false)
+
+    private var timer: CountDownTimer? = null
+
+    var tiempoRestante by mutableFloatStateOf(100f)
+        private set
+    private val TIEMPO_POR_PREGUNTA = 10000L // 10 segons
+    var dificultadSeleccionada by mutableStateOf("Facil")
+        private set
+
+    var preguntasPartida: List<Pregunta> = emptyList()
+        private set
+
+    public fun setPreguntasPartida (){
+        preguntasPartida = filtrarPreguntas()
+    }
 
     var preguntaActual by mutableStateOf<Pregunta?>(null)
         private set
 
-    var respuestasMezcladas by mutableStateOf<List<String>>(emptyList())
+    var indicePreguntaActual by mutableIntStateOf(1)
         private set
 
-    var puntuacion by mutableIntStateOf(0)
-        private set
 
-    var tiempoRestante by mutableFloatStateOf(100f)
-        private set
+    private fun iniciarTimer() {
+        timer?.cancel()
+        timer = object : CountDownTimer(TIEMPO_POR_PREGUNTA, 100) {
+            override fun onTick(millisUntilFinished: Long) {
+                tiempoRestante = (millisUntilFinished.toFloat() / TIEMPO_POR_PREGUNTA) * 100f
+            }
 
-    var juegoTerminado by mutableStateOf(false)
-        private set
+            override fun onFinish() {
+                tiempoRestante = 0f
+                responderPregunta(null)
+                cargarSiguientePregunta()
+            }
+        }.start()
+    }
 
-    var dificultadSeleccionada by mutableStateOf("Facil")
-        private set
+    public fun stopTimer(){
+        timer?.cancel()
+    }
 
-    private var timer: CountDownTimer? = null
-    private val TIEMPO_POR_PREGUNTA = 10000L // 10 segons
+    override fun onCleared() {
+        super.onCleared()
+        timer?.cancel()
+    }
+
+    public fun filtrarPreguntas(): MutableList<Pregunta> {
+        val listaFiltrada = mutableListOf<Pregunta>()
+        val listaPerFiltrar = ProveedorPreguntas.obtenerPreguntas()
+        listaPerFiltrar.forEach() { preguntaFiltrar ->
+            if (dificultadSeleccionada == preguntaFiltrar.dificultad){
+                listaFiltrada.add(preguntaFiltrar)
+            }
+        }
+        listaFiltrada.shuffle()
+        return listaFiltrada
+    }
 
     fun setDificultad(dificultad: String) {
         dificultadSeleccionada = dificultad // Sense .value!
     }
-    fun iniciarJuego() {
+
+    public fun setIndicePreguntaActual(){
+        indicePreguntaActual++
+        if (indicePreguntaActual > 10){
+            juegoTerminado = true
+        }
     }
 
-    private fun cargarSiguientePregunta() {
+    public fun setPreguntaActual (){
+        preguntaActual = preguntasPartida[indicePreguntaActual]
+        iniciarTimer()
     }
 
-    fun responderPregunta(respuestaUsuario: String) {
+    public fun cargarSiguientePregunta() {
+        setIndicePreguntaActual()
+        setPreguntaActual()
     }
 
-    private fun avanzarRonda() {
+    public fun resetAll() {
+        puntuacion = 0
+        juegoTerminado = false
+        indicePreguntaActual = 0
     }
 
-    private fun iniciarTimer() {
-    }
-
-    override fun onCleared() {
+    public fun responderPregunta(respuestaUsuario: String?) {
+        if (respuestaUsuario == preguntaActual?.respuestaCorrecta){
+            puntuacion += 10
+        }
     }
 }
